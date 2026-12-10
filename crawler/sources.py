@@ -29,6 +29,19 @@ def get(url, tries=3):
     return None
 
 
+def get_bytes(url, limit=200_000):
+    """Download a photo (small sizes only), for embedding in the locked report."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": "https://www.sreality.cz/"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            ctype = r.headers.get("Content-Type", "").split(";")[0]
+            data = r.read(limit + 1)
+            time.sleep(0.2)
+            return (ctype, data) if ctype.startswith("image/") and len(data) <= limit else None
+    except Exception:
+        return None
+
+
 def next_data(page):
     m = page and re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
     return json.loads(m.group(1)) if m else None
@@ -105,7 +118,7 @@ def sreality_detail(d):
             e = q["state"].get("data") or {}
             p = e.get("params") or {}
             d["description"] = e.get("description") or ""
-            d["images"] = ["https:" + i["url"] + "?fl=res,800,600,3|jpg,85" for i in (e.get("images") or [])[:3] if i.get("url")]
+            d["images"] = ["https:" + i["url"] + "?fl=res,400,400,1|shr,,20|webp,60" for i in (e.get("images") or [])[:3] if i.get("url")]
             d["published"] = p.get("since") or p.get("edited")
             d["area"] = p.get("usableArea") or p.get("floorArea") or d["area"]
             if p.get("parkingLots") or p.get("parking") or p.get("garage"):

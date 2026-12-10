@@ -43,8 +43,8 @@ print(f"found {found}, candidates {len(cands)}, unique {len(uniq)}")
 # Detail pages are heavy (Sreality ~0.5 MB each), so read them only for the most promising
 # listings: rank on the search data first, keep the best 220 Prague ones and every Říčany-area one.
 quick = sorted(uniq, key=lambda d: -score.judge(d, "", today)["score"])
-prague = [d for d in quick if score.zone(d)[0] != "ricany"]
-uniq = ([d for d in quick if score.zone(d)[0] == "ricany"]
+prague = [d for d in quick if score.zone(d)[0] != "ricany" and not score.near_herink(d)]
+uniq = ([d for d in quick if score.zone(d)[0] == "ricany" or score.near_herink(d)]
         + [d for d in prague if d["offer"] == "rent"][:140] + [d for d in prague if d["offer"] == "sale"][:140])
 print("reading detail pages:", len(uniq))
 
@@ -83,12 +83,31 @@ def pick(rows):
 
 rent_top, rent_more = pick([r for r in rows if r["offer"] == "rent"])
 buy_top, buy_more = pick([r for r in rows if r["offer"] == "sale"])
+# Everything within ~8 km of Herink, rent and buy together, best first.
+herink = [dict(r, km_herink=round(score.km((r["lat"], r["lon"]), score.HERINK), 1) if r["lat"] else None)
+          for r in rows if score.near_herink(r)][:40]
+# Photos: embed the first photo of every tile shown (top 10s and Near Herink) in the report
+# itself, so it shows even if a listing site blocks outside images. Extra photos stay links.
+import base64
+cache = {}
+for r in rent_top + buy_top + herink:
+    urls = list(r.get("images") or [])
+    if r["source"] == "iDNES Reality" and r.get("image"):
+        urls.insert(0, r["image"])  # small card thumbnail; iDNES gallery photos are huge
+    for u in urls[:2]:
+        got = cache.get(u) or sources.get_bytes(u)
+        if got:
+            cache[u] = got
+            r["photo"] = f"data:{got[0]};base64," + base64.b64encode(got[1]).decode()
+            break
+print("embedded photos:", sum(1 for r in rent_top + buy_top + herink if r.get("photo")))
+
 summary = {
     "updated": today, "found": found, "checked": len(rows),
     "consider": sum(r["rec"] == "Consider" for r in rows), "new": sum(r["new"] for r in rows),
     "errors": errors, "sources": ["Sreality", "Bezrealitky", "iDNES Reality"],
 }
-(out_dir / "report.json").write_text(json.dumps({"meta": summary, "rent": {"top": rent_top, "more": rent_more}, "buy": {"top": buy_top, "more": buy_more}}, ensure_ascii=False, indent=1))
+(out_dir / "report.json").write_text(json.dumps({"meta": summary, "rent": {"top": rent_top, "more": rent_more}, "buy": {"top": buy_top, "more": buy_more}, "herink": herink}, ensure_ascii=False, indent=1))
 print(json.dumps(summary, ensure_ascii=False))
 for r in rent_top + buy_top:
     print(r["score"], r["rec"], r["verdict"], r["concept"], r["zone"], r["title"], r["place"], r["price"], r["url"])
