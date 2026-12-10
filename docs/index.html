@@ -38,7 +38,7 @@
 <div class="brand"><img src="icon.svg" alt="">Praha</div>
 <div class="topbtns"><button id="theme" class="ghost" type="button">Dark</button><button id="lock" class="ghost" type="button">Lock</button></div>
 </div>
-<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Top 10 to rent</a><a href="#buy">Top 10 to buy</a><a href="#herink">Near Herink</a><a href="#how">How it's judged</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Top 10 to rent</a><a href="#buy">Top 10 to buy</a><a href="#hrent">Near Herink · rent</a><a href="#hbuy">Near Herink · buy</a><a href="#how">How it's judged</a></nav>
 </div>
 </header>
 <div class="wrap">
@@ -61,11 +61,18 @@
 <details><summary><b>More to buy</b></summary><div class="scroll"><table class="stack others"><thead><tr><th>Listing</th><th>Idea</th><th class="n">Price</th><th>Call</th><th>Listed</th></tr></thead><tbody id="buy-more"></tbody></table></div></details>
 </section>
 
-<section class="card" id="herink">
-<div class="sec-head"><div><p class="eyebrow">Your area</p><h2>Near Herink</h2></div></div>
-<p class="sub">Everything within about 8 km of Herink: Říčany, Kuří, Pacov, Nupaky, Čestlice, Průhonice, Jesenice, Kolovraty, Uhříněves and around. Rent and buy together, best first.</p>
-<div class="list" id="herink-list"></div>
-<p class="note" id="herink-none" hidden>Nothing near Herink this week.</p>
+<section class="card" id="hrent">
+<div class="sec-head"><div><p class="eyebrow">Your area · to rent</p><h2>Near Herink to rent</h2></div></div>
+<p class="sub">Everything to rent within about 8 km of Herink, closest to your home first. The badge on each photo is its rank among all places to rent this week.</p>
+<div class="list" id="hrent-list"></div>
+<p class="note" id="hrent-none" hidden>Nothing to rent near Herink this week.</p>
+</section>
+
+<section class="card" id="hbuy">
+<div class="sec-head"><div><p class="eyebrow">Your area · to buy</p><h2>Near Herink to buy</h2></div></div>
+<p class="sub">Everything to buy within about 8 km of Herink, closest to your home first. The badge on each photo is its rank among all places to buy this week.</p>
+<div class="list" id="hbuy-list"></div>
+<p class="note" id="hbuy-none" hidden>Nothing to buy near Herink this week.</p>
 </section>
 
 <section class="card" id="how">
@@ -73,7 +80,8 @@
 <ul class="sub">
 <li><b>Burger / Tunisian delivery:</b> Prague, 35 to 140 m², ground floor, kitchen or extraction already there scores higher. Inside or next to a shopping centre (Westfield Chodov, Černý Most, Harfa and others) scores highest.</li>
 <li><b>Brunch and coffee:</b> Říčany and villages within about 13 km, 50 to 200 m², parking scores higher. Garages count: a blank shell you fit out and brand yourself, but a change of use must be approved by the building office.</li>
-<li><b>Price:</b> compared with rough area averages (rent per m², sale per m², garages per unit). "Good buy" / "Good deal" means the place fits and the price is at or below average.</li>
+<li><b>How to read a tile.</b> The badge (#1, #2...) is the rank among all places to rent, or all to buy, this week. Then one verdict: <b>Good buy</b> / <b>Good deal</b> (fits your idea and the price is at or below the area average), <b>Consider</b> (fits, but the price is high, unknown or there is a caveat in the note), or <b>Ignore</b>. Next to it: price against the area average, and whether the ad is new. The grey line says which idea it suits and the key facts.</li>
+<li><b>Price:</b> compared with rough area averages (rent per m², sale per m², garages per unit).</li>
 <li><b>Halal:</b> listings sold as a bar, pub, wine shop, gambling place or pork butcher drop to Ignore. The space itself can still work if you take it bare.</li>
 <li><b>New:</b> first seen this week, or published in the last 7 days.</li>
 </ul>
@@ -93,31 +101,39 @@ const KIND = {shop: 'Shop', restaurant: 'Restaurant', garage: 'Garage', other: '
 const fmtDate = s => s ? new Date(s + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) : '';
 const listed = r => r.new ? el('span', {class: 'pill s-new'}, 'New') : el('span', {class: 'muted'}, r.published ? 'Listed ' + fmtDate(r.published) : 'Seen since ' + fmtDate(r.first_seen));
 const price = r => czk(r.price) + (r.offer === 'rent' ? ' / month' : '') + (r.area ? ' · ' + r.area + ' m²' : '');
-const recPill = r => el('span', {class: 'pill ' + (r.rec === 'Consider' ? 's-buy' : 's-sell')}, r.rec);
-const verdictPill = r => el('span', {class: 'pill ' + (/^Good/.test(r.verdict) ? 's-buy' : 's-neutral')}, r.verdict);
+const DEC = {'Good buy': 'd-good', 'Good deal': 'd-good', 'Consider': 'd-maybe', 'Ignore': 'd-skip'};
+const decision = r => el('span', {class: 'pill dec ' + DEC[r.decision || 'Ignore']}, r.decision || 'Ignore');
+const value = r => r.value_pct == null ? null : el('span', {class: 'pill ' + (r.value_pct <= -5 ? 'v-low' : r.value_pct >= 15 ? 'v-high' : '')},
+  Math.abs(r.value_pct) < 5 ? 'At market price' : Math.abs(r.value_pct) + '% ' + (r.value_pct < 0 ? 'below' : 'above') + ' market');
+let HOME = null;
+const dist = r => (HOME && r.lat && r.lon) ? (() => { const R = 6371, t = x => x * Math.PI / 180, dl = t(r.lat - HOME.lat), dn = t(r.lon - HOME.lon);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(t(HOME.lat)) * Math.cos(t(r.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); })() : null;
+const facts = r => { const d = dist(r); return [IDEA[r.concept], r.food_ready ? 'food-ready' : null, r.parking ? 'parking' : null, d != null ? d.toFixed(1) + ' km from home' : null].filter(Boolean).join(' · '); };
 
 const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ext = r => { const a = el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'ext', 'aria-label': 'Open the ad on ' + r.source, title: 'Open the ad on ' + r.source}); a.innerHTML = ICON; return a; };
 const photos = r => {
   let imgs = (r.images || []).slice(0, 3);
   if (r.photo) imgs = [r.photo, ...imgs.slice(1)];
-  if (!imgs.length) return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics gone'}, el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'));
+  if (!imgs.length) return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics gone'}, el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'), el('span', {class: 'rank'}, '#' + (r.rank || '?')));
   return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics n' + imgs.length},
     el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'),
+    el('span', {class: 'rank'}, '#' + (r.rank || '?')),
     ...imgs.map((u, i) => el('img', {src: u, alt: i ? '' : r.title, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: "const p=this.parentNode;this.remove();const n=p.querySelectorAll('img').length;p.className=p.className.replace(/\\bn\\d\\b/,'n'+n);if(!n)p.classList.add('gone')"})));
 };
 const tile = r => el('article', {class: 'item'},
   photos(r),
   el('div', {class: 'body'},
     el('h3', {}, el('span', {}, r.title), ext(r)),
-    el('div', {class: 'meta'}, el('b', {}, price(r)), r.km_herink != null ? el('span', {}, r.km_herink + ' km from Herink') : null, el('span', {}, r.source)),
-    el('div', {class: 'tags'}, el('span', {class: 'pill flag ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'Rent' : 'Buy'), recPill(r), verdictPill(r), listed(r), el('span', {class: 'pill'}, IDEA[r.concept]), r.parking ? el('span', {class: 'pill'}, 'Parking') : null, el('span', {class: 'score'}, 'Score ' + r.score)),
+    el('div', {class: 'meta'}, el('b', {}, price(r)), el('span', {}, r.source)),
+    el('div', {class: 'tags'}, decision(r), value(r), listed(r)),
+    el('p', {class: 'facts'}, facts(r)),
     el('p', {class: 'why'}, r.why.charAt(0).toUpperCase() + r.why.slice(1))));
 const moreRow = r => el('tr', {},
   el('td', {}, el('a', {href: r.url, target: '_blank', rel: 'noopener'}, r.title, ' ↗')),
   el('td', {'data-l': 'Idea'}, IDEA[r.concept]),
   el('td', {class: 'n', 'data-l': 'Price'}, price(r)),
-  el('td', {'data-l': 'Call'}, recPill(r), ' ', verdictPill(r)),
+  el('td', {'data-l': 'Call'}, el('span', {class: 'muted'}, '#' + r.rank + ' '), decision(r)),
   el('td', {'data-l': 'Listed'}, listed(r)));
 
 function render(d) {
@@ -129,19 +145,25 @@ function render(d) {
     $(k + '-list').replaceChildren(...d[k].top.map(tile));
     $(k + '-more').replaceChildren(...d[k].more.map(moreRow));
   }
-  const h = d.herink || [];
-  $('herink-list').replaceChildren(...h.map(tile));
-  $('herink-none').hidden = h.length > 0;
+  const H = d.herink || {};
+  for (const k of ['rent', 'buy']) {
+    const h = [...(H[k] || [])].sort((a, b) => (dist(a) ?? 99) - (dist(b) ?? 99) || a.rank - b.rank);
+    $('h' + k + '-list').replaceChildren(...h.map(tile));
+    $('h' + k + '-none').hidden = h.length > 0;
+  }
   $('errs').textContent = m.errors.length ? 'Some sites could not be read this week: ' + m.errors.join('; ') : 'Sources: ' + m.sources.join(', ') + '.';
   $('gate').hidden = true; $('app').hidden = false;
 }
+
+// Home location is stored encrypted (home.enc.json) so it never appears in the public repo.
+async function loadHome(priv) { try { HOME = await decryptData(priv, await fetchJSON('home.enc.json')); } catch { HOME = null; } }
 
 async function fetchJSON(u) { const r = await fetch(u + '?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
 
 async function boot() {
   const saved = await store.get();
   if (saved) {
-    try { render(await decryptData(saved, await fetchJSON('data.enc.json'))); return; }
+    try { await loadHome(saved); render(await decryptData(saved, await fetchJSON('data.enc.json'))); return; }
     catch { await store.clear(); }
   }
   $('gate').hidden = false;
@@ -154,6 +176,7 @@ $('login').addEventListener('submit', async e => {
   try { priv = await unlockPrivateKey(await fetchJSON('keys.json'), $('p').value); }
   catch { msg.textContent = 'Wrong passphrase.'; return; }
   try {
+    await loadHome(priv);
     const data = await decryptData(priv, await fetchJSON('data.enc.json'));
     if ($('trust').checked) await store.put(priv); else await store.clear();
     msg.textContent = ''; render(data);
@@ -170,7 +193,7 @@ syncTheme();
 
 const links = [...document.querySelectorAll('.jump a')];
 const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), {rootMargin: '-120px 0px -60% 0px'});
-['top', 'rent', 'buy', 'herink', 'how'].forEach(id => spy.observe($(id)));
+['top', 'rent', 'buy', 'hrent', 'hbuy', 'how'].forEach(id => spy.observe($(id)));
 
 boot();
 }
