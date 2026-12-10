@@ -43,7 +43,9 @@ print(f"found {found}, candidates {len(cands)}, unique {len(uniq)}")
 # Detail pages are heavy (Sreality ~0.5 MB each), so read them only for the most promising
 # listings: rank on the search data first, keep the best 220 Prague ones and every Říčany-area one.
 quick = sorted(uniq, key=lambda d: -score.judge(d, "", today)["score"])
-uniq = [d for d in quick if score.zone(d)[0] == "ricany"] + [d for d in quick if score.zone(d)[0] != "ricany"][:220]
+prague = [d for d in quick if score.zone(d)[0] != "ricany"]
+uniq = ([d for d in quick if score.zone(d)[0] == "ricany"]
+        + [d for d in prague if d["offer"] == "rent"][:140] + [d for d in prague if d["offer"] == "sale"][:140])
 print("reading detail pages:", len(uniq))
 
 rows = []
@@ -52,12 +54,14 @@ for i, d in enumerate(uniq):
         sources.DETAIL[d["source"]](d)
     except Exception as e:
         print("  detail failed:", d["url"], e)
-    if score.zone(d)[0] == "other":
+    if score.zone(d)[0] == "other" or score.is_home(d):
         continue
     k = key(d)
     first = state[k]
     j = score.judge(d, "" if baseline else first, today)
-    d.update(j, first_seen=first, description=d["description"][:400])
+    d.update(j, first_seen=first, title_cz=d["title"], title=score.title_en(d))
+    d["images"] = d.get("images") or ([d["image"]] if d["image"] else [])
+    d.pop("description", None)  # Czech text stays out of the report; the English "why" explains it
     rows.append(d)
 
 rows.sort(key=lambda r: -r["score"])
@@ -65,20 +69,26 @@ active = {key(d) for d in listings}
 state = {k: v for k, v in state.items() if k in active}  # forget listings that are gone
 state_file.write_text(json.dumps(state, indent=0, sort_keys=True))
 
-# Top 10 mixes both ideas: the best 6 for burger / delivery and the best 4 for brunch in
-# the Říčany area, topped up from the other list when one idea has too few good places.
-burger = [r for r in rows if r["concept"] == "burger"]
-brunch = [r for r in rows if r["concept"] == "brunch"]
-nb = min(4, len(brunch))
-top = sorted(burger[:10 - nb] + brunch[:nb], key=lambda r: -r["score"])
-top_ids = {id(r) for r in top}
-others = [r for r in rows if id(r) not in top_ids][:60]
+def pick(rows):
+    """Top 10 mixing both ideas: the best 6 for burger / delivery and the best 4 for brunch in
+    the Říčany area, topped up from the other idea when one has too few places."""
+    burger = [r for r in rows if r["concept"] == "burger"]
+    brunch = [r for r in rows if r["concept"] == "brunch"]
+    nb = min(4, len(brunch))
+    nb = max(nb, 10 - len(burger))
+    top = sorted(burger[:10 - nb] + brunch[:nb], key=lambda r: -r["score"])
+    ids = {id(r) for r in top}
+    return top, [r for r in rows if id(r) not in ids][:30]
+
+
+rent_top, rent_more = pick([r for r in rows if r["offer"] == "rent"])
+buy_top, buy_more = pick([r for r in rows if r["offer"] == "sale"])
 summary = {
     "updated": today, "found": found, "checked": len(rows),
     "consider": sum(r["rec"] == "Consider" for r in rows), "new": sum(r["new"] for r in rows),
     "errors": errors, "sources": ["Sreality", "Bezrealitky", "iDNES Reality"],
 }
-(out_dir / "report.json").write_text(json.dumps({"meta": summary, "top": top, "others": others}, ensure_ascii=False, indent=1))
+(out_dir / "report.json").write_text(json.dumps({"meta": summary, "rent": {"top": rent_top, "more": rent_more}, "buy": {"top": buy_top, "more": buy_more}}, ensure_ascii=False, indent=1))
 print(json.dumps(summary, ensure_ascii=False))
-for r in top:
+for r in rent_top + buy_top:
     print(r["score"], r["rec"], r["verdict"], r["concept"], r["zone"], r["title"], r["place"], r["price"], r["url"])

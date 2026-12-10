@@ -37,7 +37,7 @@ def next_data(page):
 def blank(**kw):
     d = dict(source="", id="", url="", title="", kind="", offer="", price=None, price_note="",
              area=None, lat=None, lon=None, place="", published=None, description="",
-             parking=None, metro_m=None, image="")
+             parking=None, metro_m=None, image="", images=None)
     d.update(kw)
     return d
 
@@ -105,6 +105,7 @@ def sreality_detail(d):
             e = q["state"].get("data") or {}
             p = e.get("params") or {}
             d["description"] = e.get("description") or ""
+            d["images"] = ["https:" + i["url"] + "?fl=res,800,600,3" for i in (e.get("images") or [])[:3] if i.get("url")]
             d["published"] = p.get("since") or p.get("edited")
             d["area"] = p.get("usableArea") or p.get("floorArea") or d["area"]
             if p.get("parkingLots") or p.get("parking") or p.get("garage"):
@@ -138,7 +139,9 @@ def bezrealitky_search():
                 price = a.get("price") or None
                 if price and a.get("offerType") == "PRONAJEM":
                     price += a.get("charges") or 0
-                out.append(blank(source="Bezrealitky", id=a["id"], kind=BEZ_KIND.get(a.get("estateType"), "other"),
+                refs = next((v for k, v in a.items() if k.startswith("publicImages")), []) or []
+                imgs = [next((v for k, v in cache.get(r.get("__ref", ""), {}).items() if k.startswith("url")), None) for r in refs]
+                out.append(blank(source="Bezrealitky", id=a["id"], images=[i for i in imgs if i][:3], kind=BEZ_KIND.get(a.get("estateType"), "other"),
                                  offer="rent" if a.get("offerType") == "PRONAJEM" else "sale",
                                  url=f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{a['uri']}",
                                  title=title, price=price, price_note="za měsíc vč. poplatků" if offer == "pronajem" else "",
@@ -153,6 +156,10 @@ def bezrealitky_detail(d):
         return
     a = nd["props"]["pageProps"].get("apolloCache", {}).get(f"Advert:{d['id']}", {})
     d["description"] = a.get("description") or ""
+    if not d.get("images"):
+        refs = next((v for k, v in a.items() if k.startswith("publicImages")), []) or []
+        cache = nd["props"]["pageProps"].get("apolloCache", {})
+        d["images"] = [u for u in (next((v for k, v in cache.get(r.get("__ref", ""), {}).items() if k.startswith("url")), None) for r in refs) if u][:3]
     if a.get("datePosted"):
         d["published"] = datetime.fromtimestamp(a["datePosted"], timezone.utc).strftime("%Y-%m-%d")
     if a.get("parking") or a.get("garage"):
@@ -203,6 +210,7 @@ def idnes_detail(d):
     m = re.search(r'<div class="b-desc[^"]*"[^>]*>(.*?)</div>', page, re.S)
     if m:
         d["description"] = html.unescape(re.sub(r"<[^>]+>", " ", m.group(1))).strip()
+    d["images"] = re.findall(r'href="(https://sta-reality[^"]+)"[^>]*data-fancybox="images"', page)[:3]
     # iDNES shows no map coordinates, so location is judged from the address text.
     facts = {re.sub(r"<[^>]+>|\s+", " ", k).strip(): html.unescape(re.sub(r"<[^>]+>|\s+", " ", v)).strip()
              for k, v in re.findall(r"<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>", page, re.S)}
