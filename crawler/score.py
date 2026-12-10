@@ -163,7 +163,11 @@ def judge(d, first_seen, today):
         why.insert(0, f"listed as or near a \"{haram.group(0)}\" (alcohol, gambling or pork): only if you take the bare space and drop that use")
     score = max(0, min(100, score))
     consider = score >= 55 and not haram
-    good = consider and ratio is not None and ratio <= 1.05
+    suspect = price_suspect(d)
+    if suspect:
+        why.append(suspect)
+        score = max(0, score - 15)
+    good = consider and ratio is not None and ratio <= 1.05 and not suspect
     verdict = ("Good buy" if good else "Not a good buy") if offer == "sale" else ("Good deal" if good else "Not a good deal")
     why.insert(0, price_txt)
     return dict(concept=concept, zone=z, mall=mall, km_ricany=round(dr, 1) if dr is not None else None,
@@ -175,3 +179,58 @@ def judge(d, first_seen, today):
 def today_minus(today, days):
     from datetime import date, timedelta
     return (date.fromisoformat(today) - timedelta(days=days)).isoformat()
+
+
+# ---------------------------------------------------------------- English titles
+KIND_EN = {"shop": "Shop", "restaurant": "Restaurant", "garage": "Garage", "other": "Commercial unit"}
+
+
+def title_en(d):
+    """Build a short English title from the facts, e.g. 'Shop for rent, 86 m², Smíchov, Prague'."""
+    t = d["title"].lower()
+    kind = KIND_EN.get(d["kind"], "Commercial unit")
+    if d["kind"] == "other" or "nebytov" in t:
+        kind = "Commercial unit"
+    if re.search(r"kavár|kavar|café|cafe|bistro", d["title"] + d["description"][:300], re.I) and d["kind"] != "garage":
+        kind = "Café / bistro space" if d["kind"] != "restaurant" else "Restaurant / café"
+    parts = [f"{kind} for {'rent' if d['offer'] == 'rent' else 'sale'}"]
+    if d["area"]:
+        parts.append(f"{d['area']} m²")
+    parts.append(place_en(d["place"]))
+    return ", ".join(p for p in parts if p)
+
+
+def place_en(place):
+    """'Karla Engliše, Smíchov, Praha' -> 'Smíchov, Prague'; 'Průhonická, Čestlice, okres Praha-východ' -> 'Čestlice'."""
+    bits = [b.strip() for b in re.split(r",| - ", place or "") if b.strip()]
+    bits = [b for b in bits if not b.startswith("okres")]
+    if len(bits) >= 2:
+        bits = bits[1:]  # drop the street
+    seen, out = set(), []
+    for b in bits:
+        b = re.sub(r"^Praha\b", "Prague", b)
+        if b not in seen:
+            seen.add(b)
+            out.append(b)
+    out = [b for b in out if b != "Prague"][-1:] + (["Prague"] if "Prague" in out else [])
+    return ", ".join(out)
+
+
+HOME = r"\b(byt|bytu|byty|bytov\w*|apartmán\w*|rodinn\w* dům|rodinného domu|garsoni\w*|\d\+(kk|1))\b"
+
+
+def is_home(d):
+    """Flats and houses are out: Rabah wants shops, commercial units and garages only."""
+    return bool(re.search(HOME, d["title"], re.I)) or (
+        d["kind"] == "other" and bool(re.search(r"k bydlení|obytn", d["description"][:500], re.I)))
+
+
+def price_suspect(d):
+    """A sale below ~20,000 CZK/m² in Prague (12,000 elsewhere) is rarely the real price:
+    usually key money for a lease, a share, or a mistyped rent. Never call that a good buy."""
+    if d["offer"] != "sale" or d["kind"] == "garage" or not d["area"] or not d["price"]:
+        return ""
+    floor = 20000 if "Praha" in (d.get("title_cz", "") + d["place"]) else 12000
+    if d["price"] / d["area"] < floor:
+        return "price looks too low for a purchase: probably key money for a lease or a typo, check the ad"
+    return ""

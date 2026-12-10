@@ -38,21 +38,27 @@
 <div class="brand"><img src="icon.svg" alt="">Praha</div>
 <div class="topbtns"><button id="theme" class="ghost" type="button">Dark</button><button id="lock" class="ghost" type="button">Lock</button></div>
 </div>
-<nav class="jump" aria-label="Sections"><a href="#top" class="on">Top 10</a><a href="#more">More listings</a><a href="#how">How it's judged</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Top 10 to rent</a><a href="#buy">Top 10 to buy</a><a href="#how">How it's judged</a></nav>
 </div>
 </header>
 <div class="wrap">
 <section class="card" id="top">
-<div class="sec-head"><div><p class="eyebrow" id="updated">This week</p><h2>Top 10 places to look at</h2></div></div>
-<p class="sub">Shops, restaurants, garages and empty units for rent or sale, for a halal burger / Tunisian fast-food place that lives on delivery, or a brunch and coffee spot in the Říčany area. No alcohol, no pork.</p>
+<div class="sec-head"><div><p class="eyebrow" id="updated">This week</p><h2>Places to look at</h2></div></div>
+<p class="sub">Shops, restaurants, garages and empty units (no flats or homes), for a halal burger / Tunisian fast-food place that lives on delivery, or a brunch and coffee spot in the Říčany area. No alcohol, no pork. Tap a photo or the ↗ icon to open the original ad.</p>
 <div class="kpis" id="kpis"></div>
-<div class="list" id="list"></div>
 <p class="note" id="errs"></p>
 </section>
 
-<section class="card" id="more">
-<div class="sec-head"><div><p class="eyebrow">Next 50</p><h2>More listings</h2></div></div>
-<div class="scroll"><table class="stack others"><thead><tr><th>Listing</th><th>Idea</th><th class="n">Price</th><th>Call</th><th>Listed</th></tr></thead><tbody id="others"></tbody></table></div>
+<section class="card" id="rent">
+<div class="sec-head"><div><p class="eyebrow">To rent</p><h2>Top 10 to rent</h2></div></div>
+<div class="list" id="rent-list"></div>
+<details><summary><b>More to rent</b></summary><div class="scroll"><table class="stack others"><thead><tr><th>Listing</th><th>Idea</th><th class="n">Price</th><th>Call</th><th>Listed</th></tr></thead><tbody id="rent-more"></tbody></table></div></details>
+</section>
+
+<section class="card" id="buy">
+<div class="sec-head"><div><p class="eyebrow">To buy</p><h2>Top 10 to buy</h2></div></div>
+<div class="list" id="buy-list"></div>
+<details><summary><b>More to buy</b></summary><div class="scroll"><table class="stack others"><thead><tr><th>Listing</th><th>Idea</th><th class="n">Price</th><th>Call</th><th>Listed</th></tr></thead><tbody id="buy-more"></tbody></table></div></details>
 </section>
 
 <section class="card" id="how">
@@ -79,26 +85,42 @@ const IDEA = {burger: 'Burger / Tunisian delivery', brunch: 'Brunch & coffee'};
 const KIND = {shop: 'Shop', restaurant: 'Restaurant', garage: 'Garage', other: 'Unit'};
 const fmtDate = s => s ? new Date(s + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) : '';
 const listed = r => r.new ? el('span', {class: 'pill s-new'}, 'New') : el('span', {class: 'muted'}, r.published ? 'Listed ' + fmtDate(r.published) : 'Seen since ' + fmtDate(r.first_seen));
-const price = r => czk(r.price) + (r.offer === 'rent' ? ' / month' : '');
+const price = r => czk(r.price) + (r.offer === 'rent' ? ' / month' : '') + (r.area ? ' · ' + r.area + ' m²' : '');
 const recPill = r => el('span', {class: 'pill ' + (r.rec === 'Consider' ? 's-buy' : 's-sell')}, r.rec);
 const verdictPill = r => el('span', {class: 'pill ' + (/^Good/.test(r.verdict) ? 's-buy' : 's-neutral')}, r.verdict);
+
+const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ext = r => { const a = el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'ext', 'aria-label': 'Open the ad on ' + r.source, title: 'Open the ad on ' + r.source}); a.innerHTML = ICON; return a; };
+const photos = r => {
+  const imgs = (r.images || []).slice(0, 3);
+  if (!imgs.length) return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics none'}, 'No photo in the ad');
+  return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics n' + imgs.length},
+    el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'),
+    ...imgs.map((u, i) => el('img', {src: u, alt: i ? '' : r.title, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: "this.remove()"})));
+};
+const tile = r => el('article', {class: 'item'},
+  photos(r),
+  el('div', {class: 'body'},
+    el('h3', {}, el('span', {}, r.title), ext(r)),
+    el('div', {class: 'meta'}, el('b', {}, price(r)), el('span', {}, r.source)),
+    el('div', {class: 'tags'}, el('span', {class: 'pill flag ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'Rent' : 'Buy'), recPill(r), verdictPill(r), listed(r), el('span', {class: 'pill'}, IDEA[r.concept]), r.parking ? el('span', {class: 'pill'}, 'Parking') : null, el('span', {class: 'score'}, 'Score ' + r.score)),
+    el('p', {class: 'why'}, r.why.charAt(0).toUpperCase() + r.why.slice(1))));
+const moreRow = r => el('tr', {},
+  el('td', {}, el('a', {href: r.url, target: '_blank', rel: 'noopener'}, r.title, ' ↗')),
+  el('td', {'data-l': 'Idea'}, IDEA[r.concept]),
+  el('td', {class: 'n', 'data-l': 'Price'}, price(r)),
+  el('td', {'data-l': 'Call'}, recPill(r), ' ', verdictPill(r)),
+  el('td', {'data-l': 'Listed'}, listed(r)));
 
 function render(d) {
   const m = d.meta;
   $('updated').textContent = 'Week of ' + fmtDate(m.updated);
-  $('kpis').replaceChildren(...[[m.found, 'listings read'], [m.checked, 'matched your search'], [m.consider, 'worth considering'], [m.new, 'new this week']]
+  $('kpis').replaceChildren(...[[m.found, 'listings read'], [m.checked, 'checked in detail'], [m.consider, 'worth considering'], [m.new, 'new this week']]
     .map(([v, l]) => el('div', {class: 'kpi'}, el('b', {}, String(v)), el('span', {}, l))));
-  $('list').replaceChildren(...d.top.map(r => el('article', {class: 'item'},
-    el('h3', {}, el('a', {href: r.url, target: '_blank', rel: 'noopener'}, r.title || KIND[r.kind])),
-    el('div', {class: 'meta'}, el('b', {}, price(r)), r.area ? el('span', {}, r.area + ' m²') : null, el('span', {}, r.place), el('span', {}, r.source)),
-    el('div', {class: 'tags'}, recPill(r), verdictPill(r), listed(r), el('span', {class: 'pill'}, IDEA[r.concept]), r.parking ? el('span', {class: 'pill'}, 'Parking') : null, el('span', {class: 'score'}, 'Score ' + r.score)),
-    el('p', {class: 'why'}, r.why.charAt(0).toUpperCase() + r.why.slice(1)))));
-  $('others').replaceChildren(...d.others.map(r => el('tr', {},
-    el('td', {}, el('a', {href: r.url, target: '_blank', rel: 'noopener'}, r.title || KIND[r.kind]), el('div', {class: 'muted'}, r.place)),
-    el('td', {'data-l': 'Idea'}, IDEA[r.concept]),
-    el('td', {class: 'n', 'data-l': 'Price'}, price(r)),
-    el('td', {'data-l': 'Call'}, recPill(r), ' ', verdictPill(r)),
-    el('td', {'data-l': 'Listed'}, listed(r)))));
+  for (const k of ['rent', 'buy']) {
+    $(k + '-list').replaceChildren(...d[k].top.map(tile));
+    $(k + '-more').replaceChildren(...d[k].more.map(moreRow));
+  }
   $('errs').textContent = m.errors.length ? 'Some sites could not be read this week: ' + m.errors.join('; ') : 'Sources: ' + m.sources.join(', ') + '.';
   $('gate').hidden = true; $('app').hidden = false;
 }
@@ -137,7 +159,7 @@ syncTheme();
 
 const links = [...document.querySelectorAll('.jump a')];
 const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), {rootMargin: '-120px 0px -60% 0px'});
-['top', 'more', 'how'].forEach(id => spy.observe($(id)));
+['top', 'rent', 'buy', 'how'].forEach(id => spy.observe($(id)));
 
 boot();
 }
