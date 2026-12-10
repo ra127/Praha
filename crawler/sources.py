@@ -105,7 +105,7 @@ def sreality_detail(d):
             e = q["state"].get("data") or {}
             p = e.get("params") or {}
             d["description"] = e.get("description") or ""
-            d["images"] = ["https:" + i["url"] + "?fl=res,800,600,3" for i in (e.get("images") or [])[:3] if i.get("url")]
+            d["images"] = ["https:" + i["url"] + "?fl=res,800,600,3|jpg,85" for i in (e.get("images") or [])[:3] if i.get("url")]
             d["published"] = p.get("since") or p.get("edited")
             d["area"] = p.get("usableArea") or p.get("floorArea") or d["area"]
             if p.get("parkingLots") or p.get("parking") or p.get("garage"):
