@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f1ea">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12110e">
+<meta name="apple-mobile-web-app-title" content="Praha">
+<meta name="robots" content="noindex,nofollow">
+<link rel="preload" href="fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+<title>Praha</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+</head>
+<body>
+<div id="gate" class="gate" hidden>
+<main class="gate-box">
+<img class="mark" src="icon.svg" alt="">
+<h1>Praha</h1>
+<p class="muted">Enter your passphrase (the same one as Investments).</p>
+<form id="login" autocomplete="on">
+<label for="u">Username</label>
+<input id="u" name="username" autocomplete="username" value="rabah" required>
+<label for="p">Passphrase</label>
+<input id="p" name="password" type="password" autocomplete="current-password" required autofocus>
+<label class="check"><input id="trust" type="checkbox" checked> Remember this Mac</label>
+<button type="submit">Unlock</button>
+<p id="msg" class="msg" role="status"></p>
+</form>
+</main>
+</div>
+
+<div id="app" hidden>
+<header class="bar-top">
+<div class="bar-in">
+<div class="bar-row">
+<div class="brand"><img src="icon.svg" alt="">Praha</div>
+<div class="topbtns"><button id="theme" class="ghost" type="button">Dark</button><button id="lock" class="ghost" type="button">Lock</button></div>
+</div>
+<nav class="jump" aria-label="Sections"><a href="#top" class="on">Top 10</a><a href="#more">More listings</a><a href="#how">How it's judged</a></nav>
+</div>
+</header>
+<div class="wrap">
+<section class="card" id="top">
+<div class="sec-head"><div><p class="eyebrow" id="updated">This week</p><h2>Top 10 places to look at</h2></div></div>
+<p class="sub">Shops, restaurants, garages and empty units for rent or sale, for a halal burger / Tunisian fast-food place that lives on delivery, or a brunch and coffee spot in the Říčany area. No alcohol, no pork.</p>
+<div class="kpis" id="kpis"></div>
+<div class="list" id="list"></div>
+<p class="note" id="errs"></p>
+</section>
+
+<section class="card" id="more">
+<div class="sec-head"><div><p class="eyebrow">Next 50</p><h2>More listings</h2></div></div>
+<div class="scroll"><table class="stack others"><thead><tr><th>Listing</th><th>Idea</th><th class="n">Price</th><th>Call</th><th>Listed</th></tr></thead><tbody id="others"></tbody></table></div>
+</section>
+
+<section class="card" id="how">
+<div class="sec-head"><div><p class="eyebrow">Method</p><h2>How it's judged</h2></div></div>
+<ul class="sub">
+<li><b>Burger / Tunisian delivery:</b> Prague, 35 to 140 m², ground floor, kitchen or extraction already there scores higher. Inside or next to a shopping centre (Westfield Chodov, Černý Most, Harfa and others) scores highest.</li>
+<li><b>Brunch and coffee:</b> Říčany and villages within about 13 km, 50 to 200 m², parking scores higher. Garages count: a blank shell you fit out and brand yourself, but a change of use must be approved by the building office.</li>
+<li><b>Price:</b> compared with rough area averages (rent per m², sale per m², garages per unit). "Good buy" / "Good deal" means the place fits and the price is at or below average.</li>
+<li><b>Halal:</b> listings sold as a bar, pub, wine shop, gambling place or pork butcher drop to Ignore. The space itself can still work if you take it bare.</li>
+<li><b>New:</b> first seen this week, or published in the last 7 days.</li>
+</ul>
+<p class="note">Rules-based screen, refreshed every Sunday. Information, not financial advice. Always visit and check permits before signing.</p>
+</section>
+</div>
+</div>
+
+<script src="crypto.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const el = (t, a = {}, ...kids) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) k === 'class' ? e.className = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null && k !== false)); return e; };
+const czk = n => n == null ? '?' : Math.round(n).toLocaleString('cs-CZ') + ' Kč';
+const IDEA = {burger: 'Burger / Tunisian delivery', brunch: 'Brunch & coffee'};
+const KIND = {shop: 'Shop', restaurant: 'Restaurant', garage: 'Garage', other: 'Unit'};
+const fmtDate = s => s ? new Date(s + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) : '';
+const listed = r => r.new ? el('span', {class: 'pill s-new'}, 'New') : el('span', {class: 'muted'}, r.published ? 'Listed ' + fmtDate(r.published) : 'Seen since ' + fmtDate(r.first_seen));
+const price = r => czk(r.price) + (r.offer === 'rent' ? ' / month' : '');
+const recPill = r => el('span', {class: 'pill ' + (r.rec === 'Consider' ? 's-buy' : 's-sell')}, r.rec);
+const verdictPill = r => el('span', {class: 'pill ' + (/^Good/.test(r.verdict) ? 's-buy' : 's-neutral')}, r.verdict);
+
+function render(d) {
+  const m = d.meta;
+  $('updated').textContent = 'Week of ' + fmtDate(m.updated);
+  $('kpis').replaceChildren(...[[m.found, 'listings read'], [m.checked, 'matched your search'], [m.consider, 'worth considering'], [m.new, 'new this week']]
+    .map(([v, l]) => el('div', {class: 'kpi'}, el('b', {}, String(v)), el('span', {}, l))));
+  $('list').replaceChildren(...d.top.map(r => el('article', {class: 'item'},
+    el('h3', {}, el('a', {href: r.url, target: '_blank', rel: 'noopener'}, r.title || KIND[r.kind])),
+    el('div', {class: 'meta'}, el('b', {}, price(r)), r.area ? el('span', {}, r.area + ' m²') : null, el('span', {}, r.place), el('span', {}, r.source)),
+    el('div', {class: 'tags'}, recPill(r), verdictPill(r), listed(r), el('span', {class: 'pill'}, IDEA[r.concept]), r.parking ? el('span', {class: 'pill'}, 'Parking') : null, el('span', {class: 'score'}, 'Score ' + r.score)),
+    el('p', {class: 'why'}, r.why.charAt(0).toUpperCase() + r.why.slice(1)))));
+  $('others').replaceChildren(...d.others.map(r => el('tr', {},
+    el('td', {}, el('a', {href: r.url, target: '_blank', rel: 'noopener'}, r.title || KIND[r.kind]), el('div', {class: 'muted'}, r.place)),
+    el('td', {'data-l': 'Idea'}, IDEA[r.concept]),
+    el('td', {class: 'n', 'data-l': 'Price'}, price(r)),
+    el('td', {'data-l': 'Call'}, recPill(r), ' ', verdictPill(r)),
+    el('td', {'data-l': 'Listed'}, listed(r)))));
+  $('errs').textContent = m.errors.length ? 'Some sites could not be read this week: ' + m.errors.join('; ') : 'Sources: ' + m.sources.join(', ') + '.';
+  $('gate').hidden = true; $('app').hidden = false;
+}
+
+async function fetchJSON(u) { const r = await fetch(u + '?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
+
+async function boot() {
+  const saved = await store.get();
+  if (saved) {
+    try { render(await decryptData(saved, await fetchJSON('data.enc.json'))); return; }
+    catch { await store.clear(); }
+  }
+  $('gate').hidden = false;
+}
+
+$('login').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('msg'); msg.textContent = 'Unlocking...';
+  let priv;
+  try { priv = await unlockPrivateKey(await fetchJSON('keys.json'), $('p').value); }
+  catch { msg.textContent = 'Wrong passphrase.'; return; }
+  try {
+    const data = await decryptData(priv, await fetchJSON('data.enc.json'));
+    if ($('trust').checked) await store.put(priv); else await store.clear();
+    msg.textContent = ''; render(data);
+  } catch { msg.textContent = 'Unlocked, but the data didn\'t load. It may be updating. Try again in a minute.'; }
+});
+
+$('lock').addEventListener('click', async () => { await store.clear(); $('app').hidden = true; $('p').value = ''; $('gate').hidden = false; });
+
+const themeBtn = $('theme');
+const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+const syncTheme = () => { themeBtn.textContent = isDark() ? 'Light' : 'Dark'; };
+themeBtn.addEventListener('click', () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch {} syncTheme(); });
+syncTheme();
+
+const links = [...document.querySelectorAll('.jump a')];
+const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), {rootMargin: '-120px 0px -60% 0px'});
+['top', 'more', 'how'].forEach(id => spy.observe($(id)));
+
+boot();
+}
+</script>
+</body>
+</html>
