@@ -93,10 +93,10 @@ const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 const ext = r => { const a = el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'ext', 'aria-label': 'Open the ad on ' + r.source, title: 'Open the ad on ' + r.source}); a.innerHTML = ICON; return a; };
 const photos = r => {
   const imgs = (r.images || []).slice(0, 3);
-  if (!imgs.length) return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics none'}, 'No photo in the ad');
+  if (!imgs.length) return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics gone'}, el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'));
   return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics n' + imgs.length},
     el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'),
-    ...imgs.map((u, i) => el('img', {src: u, alt: i ? '' : r.title, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: "this.remove()"})));
+    ...imgs.map((u, i) => el('img', {src: u, alt: i ? '' : r.title, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: "const p=this.parentNode;this.remove();const n=p.querySelectorAll('img').length;p.className=p.className.replace(/\\bn\\d\\b/,'n'+n);if(!n)p.classList.add('gone')"})));
 };
 const tile = r => el('article', {class: 'item'},
   photos(r),
