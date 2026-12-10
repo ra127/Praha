@@ -38,7 +38,7 @@
 <div class="brand"><img src="icon.svg" alt="">Praha</div>
 <div class="topbtns"><button id="theme" class="ghost" type="button">Dark</button><button id="lock" class="ghost" type="button">Lock</button></div>
 </div>
-<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Top 10 to rent</a><a href="#buy">Top 10 to buy</a><a href="#how">How it's judged</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Top 10 to rent</a><a href="#buy">Top 10 to buy</a><a href="#herink">Near Herink</a><a href="#how">How it's judged</a></nav>
 </div>
 </header>
 <div class="wrap">
@@ -59,6 +59,13 @@
 <div class="sec-head"><div><p class="eyebrow">To buy</p><h2>Top 10 to buy</h2></div></div>
 <div class="list" id="buy-list"></div>
 <details><summary><b>More to buy</b></summary><div class="scroll"><table class="stack others"><thead><tr><th>Listing</th><th>Idea</th><th class="n">Price</th><th>Call</th><th>Listed</th></tr></thead><tbody id="buy-more"></tbody></table></div></details>
+</section>
+
+<section class="card" id="herink">
+<div class="sec-head"><div><p class="eyebrow">Your area</p><h2>Near Herink</h2></div></div>
+<p class="sub">Everything within about 8 km of Herink: Říčany, Kuří, Pacov, Nupaky, Čestlice, Průhonice, Jesenice, Kolovraty, Uhříněves and around. Rent and buy together, best first.</p>
+<div class="list" id="herink-list"></div>
+<p class="note" id="herink-none" hidden>Nothing near Herink this week.</p>
 </section>
 
 <section class="card" id="how">
@@ -92,7 +99,8 @@ const verdictPill = r => el('span', {class: 'pill ' + (/^Good/.test(r.verdict) ?
 const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ext = r => { const a = el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'ext', 'aria-label': 'Open the ad on ' + r.source, title: 'Open the ad on ' + r.source}); a.innerHTML = ICON; return a; };
 const photos = r => {
-  const imgs = (r.images || []).slice(0, 3);
+  let imgs = (r.images || []).slice(0, 3);
+  if (r.photo) imgs = [r.photo, ...imgs.slice(1)];
   if (!imgs.length) return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics gone'}, el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'));
   return el('a', {href: r.url, target: '_blank', rel: 'noopener', class: 'pics n' + imgs.length},
     el('span', {class: 'corner ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'For rent' : 'For sale'),
@@ -102,7 +110,7 @@ const tile = r => el('article', {class: 'item'},
   photos(r),
   el('div', {class: 'body'},
     el('h3', {}, el('span', {}, r.title), ext(r)),
-    el('div', {class: 'meta'}, el('b', {}, price(r)), el('span', {}, r.source)),
+    el('div', {class: 'meta'}, el('b', {}, price(r)), r.km_herink != null ? el('span', {}, r.km_herink + ' km from Herink') : null, el('span', {}, r.source)),
     el('div', {class: 'tags'}, el('span', {class: 'pill flag ' + (r.offer === 'rent' ? 'f-rent' : 'f-buy')}, r.offer === 'rent' ? 'Rent' : 'Buy'), recPill(r), verdictPill(r), listed(r), el('span', {class: 'pill'}, IDEA[r.concept]), r.parking ? el('span', {class: 'pill'}, 'Parking') : null, el('span', {class: 'score'}, 'Score ' + r.score)),
     el('p', {class: 'why'}, r.why.charAt(0).toUpperCase() + r.why.slice(1))));
 const moreRow = r => el('tr', {},
@@ -121,6 +129,9 @@ function render(d) {
     $(k + '-list').replaceChildren(...d[k].top.map(tile));
     $(k + '-more').replaceChildren(...d[k].more.map(moreRow));
   }
+  const h = d.herink || [];
+  $('herink-list').replaceChildren(...h.map(tile));
+  $('herink-none').hidden = h.length > 0;
   $('errs').textContent = m.errors.length ? 'Some sites could not be read this week: ' + m.errors.join('; ') : 'Sources: ' + m.sources.join(', ') + '.';
   $('gate').hidden = true; $('app').hidden = false;
 }
@@ -159,7 +170,7 @@ syncTheme();
 
 const links = [...document.querySelectorAll('.jump a')];
 const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), {rootMargin: '-120px 0px -60% 0px'});
-['top', 'rent', 'buy', 'how'].forEach(id => spy.observe($(id)));
+['top', 'rent', 'buy', 'herink', 'how'].forEach(id => spy.observe($(id)));
 
 boot();
 }

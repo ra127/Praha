@@ -23,6 +23,11 @@ MALL_WORDS = r"(?i:obchodní(m|ho)? centr|nákupní(m|ho)? centr|food ?court|wes
 RICANY = (49.9917, 14.6543)
 RICANY_KM = 13
 CENTRE = (50.0870, 14.4210)
+HERINK = (49.9667, 14.5750)  # Rabah's own area; gets its own tab
+HERINK_KM = 8
+HERINK_TOWNS = ("Herink", "Říčany", "Kuří", "Pacov", "Nupaky", "Čestlice", "Průhonice", "Modletice", "Dobřejovice",
+                "Popovičky", "Jesenice", "Osnice", "Kolovraty", "Uhříněves", "Benice", "Lipany", "Křeslice",
+                "Petrovice", "Šeberov", "Újezd", "Kunice", "Strančice", "Světice", "Radošovice", "Voděrádky")
 
 # Rough market benchmarks, CZK. Rent is per m² per month; sale is per m²; garages per unit.
 BENCH = {
@@ -234,3 +239,9 @@ def price_suspect(d):
     if d["price"] / d["area"] < floor:
         return "price looks too low for a purchase: probably key money for a lease or a typo, check the ad"
     return ""
+
+
+def near_herink(d):
+    if d["lat"] and d["lon"]:
+        return km((d["lat"], d["lon"]), HERINK) <= HERINK_KM
+    return any(t in d["place"] for t in HERINK_TOWNS)
