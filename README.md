@@ -5,7 +5,7 @@ A weekly list of places to rent or buy for a halal food business in and around P
 - a **halal burger / Tunisian fast-food** shop that lives on delivery (Prague, shopping centres best), or
 - a **brunch and coffee** spot in the Říčany area, where guests drive in, so parking matters.
 
-Shops, restaurants, empty units and garages (a blank shell to fit out and brand yourself) all count. Flats and homes are filtered out. No alcohol, no pork. Every Sunday the crawler reads the listing sites, scores each place, and publishes a **top 10 to rent** and a **top 10 to buy**, plus a **Near Herink** tab with everything within about 8 km of Herink (rent and buy), each with an English title, up to three photos from the ad, a link to the original ad, a **Consider / Ignore** call, a **Good buy / Not a good buy** judgment (Good deal for rentals), and a **New** label or the date it was listed.
+Shops, restaurants, empty units and garages (a blank shell to fit out and brand yourself) all count. Flats and homes are filtered out. No alcohol, no pork. Every Sunday the crawler reads the listing sites, scores each place, and publishes a **top 10 to rent** and a **top 10 to buy**, plus two **Near Herink** tabs (rent, buy) with everything within about 8 km, sorted by distance from home (the home location is stored only in `docs/home.enc.json`, encrypted with the site key, and decrypted in the browser), each with an English title, up to three photos from the ad, a link to the original ad, a **Consider / Ignore** call, a **Good buy / Not a good buy** judgment (Good deal for rentals), and a **New** label or the date it was listed.
 
 Site: https://ra127.github.io/Praha/ (locked with the same passphrase as the [2027 investments dashboard](https://github.com/ra127/2027)).
 

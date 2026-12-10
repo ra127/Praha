@@ -174,9 +174,12 @@ def judge(d, first_seen, today):
         score = max(0, score - 15)
     good = consider and ratio is not None and ratio <= 1.05 and not suspect
     verdict = ("Good buy" if good else "Not a good buy") if offer == "sale" else ("Good deal" if good else "Not a good deal")
+    # One decision per tile: green = fits and fair price, amber = fits but check price or a caveat, grey = skip.
+    decision = "Ignore" if not consider else (("Good buy" if offer == "sale" else "Good deal") if good else "Consider")
     why.insert(0, price_txt)
     return dict(concept=concept, zone=z, mall=mall, km_ricany=round(dr, 1) if dr is not None else None,
-                score=score, rec="Consider" if consider else "Ignore", verdict=verdict,
+                score=score, rec="Consider" if consider else "Ignore", verdict=verdict, decision=decision,
+                value_pct=round((ratio - 1) * 100) if ratio else None, food_ready=gastro or d["kind"] == "restaurant",
                 parking=bool(parking), gastro=gastro, new=bool(new),
                 price_ratio=round(ratio, 2) if ratio else None, why="; ".join(why[:4]) + ".")
 

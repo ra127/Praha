@@ -83,14 +83,22 @@ def pick(rows):
 
 rent_top, rent_more = pick([r for r in rows if r["offer"] == "rent"])
 buy_top, buy_more = pick([r for r in rows if r["offer"] == "sale"])
-# Everything within ~8 km of Herink, rent and buy together, best first.
-herink = [dict(r, km_herink=round(score.km((r["lat"], r["lon"]), score.HERINK), 1) if r["lat"] else None)
-          for r in rows if score.near_herink(r)][:40]
+# Rank number within rent and within buy (1 = best score), shown on every tile.
+for offer in ("rent", "sale"):
+    for i, r in enumerate([r for r in rows if r["offer"] == offer], 1):
+        r["rank"] = i
+# Near Herink: everything within ~8 km. The page sorts these by distance from home
+# (home coordinates are only in docs/home.enc.json, encrypted, never in this public code).
+near = [r for r in rows if score.near_herink(r)]
+herink_rent = [r for r in near if r["offer"] == "rent"][:40]
+herink_buy = [r for r in near if r["offer"] == "sale"][:40]
+herink = herink_rent + herink_buy
+
 # Photos: embed the first photo of every tile shown (top 10s and Near Herink) in the report
 # itself, so it shows even if a listing site blocks outside images. Extra photos stay links.
 import base64
 cache = {}
-for r in rent_top + buy_top + herink:
+for r in {id(r): r for r in rent_top + buy_top + herink}.values():
     urls = list(r.get("images") or [])
     if r["source"] == "iDNES Reality" and r.get("image"):
         urls.insert(0, r["image"])  # small card thumbnail; iDNES gallery photos are huge
@@ -107,7 +115,7 @@ summary = {
     "consider": sum(r["rec"] == "Consider" for r in rows), "new": sum(r["new"] for r in rows),
     "errors": errors, "sources": ["Sreality", "Bezrealitky", "iDNES Reality"],
 }
-(out_dir / "report.json").write_text(json.dumps({"meta": summary, "rent": {"top": rent_top, "more": rent_more}, "buy": {"top": buy_top, "more": buy_more}, "herink": herink}, ensure_ascii=False, indent=1))
+(out_dir / "report.json").write_text(json.dumps({"meta": summary, "rent": {"top": rent_top, "more": rent_more}, "buy": {"top": buy_top, "more": buy_more}, "herink": {"rent": herink_rent, "buy": herink_buy}}, ensure_ascii=False, indent=1))
 print(json.dumps(summary, ensure_ascii=False))
 for r in rent_top + buy_top:
     print(r["score"], r["rec"], r["verdict"], r["concept"], r["zone"], r["title"], r["place"], r["price"], r["url"])
