@@ -38,7 +38,7 @@
 <div class="brand"><img src="icon.svg" alt="">Praha</div>
 <div class="topbtns"><button id="theme" class="ghost" type="button">Dark</button><button id="lock" class="ghost" type="button">Lock</button></div>
 </div>
-<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Top 10 to rent</a><a href="#buy">Top 10 to buy</a><a href="#hrent">Near Herink · rent</a><a href="#hbuy">Near Herink · buy</a><a href="#how">How it's judged</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#top" class="on">Overview</a><a href="#rent">Rent top 10</a><a href="#buy">Buy top 10</a><a href="#hrent">Herink rent</a><a href="#hbuy">Herink buy</a><a href="#how">Method</a></nav>
 </div>
 </header>
 <div class="wrap">
@@ -192,7 +192,7 @@ themeBtn.addEventListener('click', () => { const t = isDark() ? 'light' : 'dark'
 syncTheme();
 
 const links = [...document.querySelectorAll('.jump a')];
-const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), {rootMargin: '-120px 0px -60% 0px'});
+const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => { const on = a.getAttribute('href') === '#' + e.target.id; a.classList.toggle('on', on); if (on) a.parentNode.scrollTo({left: a.offsetLeft - 18, behavior: 'smooth'}); }); }), {rootMargin: '-120px 0px -60% 0px'});
 ['top', 'rent', 'buy', 'hrent', 'hbuy', 'how'].forEach(id => spy.observe($(id)));
 
 boot();
